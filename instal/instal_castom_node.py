@@ -54,7 +54,7 @@ CUSTOM_NODES = {
     "WhatDreamsCost-ComfyUI": "https://github.com/WhatDreamsCost/WhatDreamsCost-ComfyUI.git",
     # LTX2 MultiGPU — a custom node by THE-ANGEL-AI.
     # Original development from scratch: Hybrid Split Loader for LTX 2.3 GGUF on 2×T4 (Kaggle).
-    "ComfyUI-LTX2-MultiGPU": "https://github.com/THE-ANGEL-AI/ComfyUI-LTX2-MultiGPU.git",
+    "ComfyUI-LTX2-MultiGPU": "https://github.com/rlna4e/ComfyUI-LTX2-MultiGPU.git",
 }
 
 # ----------------------------------------------------------------------
@@ -95,20 +95,21 @@ SYMLINKS = [
     ("/kaggle/input/datasets/noelleambrose/image-models/qwen_image_2.1_vae_bf16.safetensors",
      f"{COMFY_DIR}/models/vae/qwen_image_2.1_vae_bf16.safetensors"),
 
-    ("/kaggle/input/models/theangel/ltx-2-3/other/default/5/ltx-2.3-22b-distilled-1.1-UD-Q5_K_M.gguf",
-     f"{COMFY_DIR}/models/diffusion_models/ltx-2.3-22b-distilled-1.1-UD-Q5_K_M.gguf"),
+      # (mini max h3)
+    ("/kaggle/input/datasets/noelleambrose/image-models/MiniMax-H3-FL2VA-Q4_K_M.gguf",
+     f"{COMFY_DIR}/models/diffusion_models/MiniMax-H3-FL2VA-Q4_K_M.gguf"),
 
-    ("/kaggle/input/models/theangel/ltx-2-3/other/default/5/ltx-2.3-spatial-upscaler-x2-1.1.safetensors",
-     f"{COMFY_DIR}/models/latent_upscale_models/ltx-2.3-spatial-upscaler-x2-1.1.safetensors"),
+    ("/kaggle/input/datasets/noelleambrose/image-models/qwen3vl-32B-MiniMax-H3-Q4_K_M.gguf",
+     f"{COMFY_DIR}/models/text_encoders/qwen3vl-32B-MiniMax-H3-Q4_K_M.gguf"),
 
-    ("/kaggle/input/models/theangel/ltx-2-3/other/default/5/LTX-2.3-22b-AV-LoRA-talking-head-v1.safetensors",
-     f"{COMFY_DIR}/models/loras/LTX-2.3-22b-AV-LoRA-talking-head-v1.safetensors"),
+    ("/kaggle/input/datasets/noelleambrose/image-models/pika_h3_flex_fl2va_v1_bf16.safetensors",
+     f"{COMFY_DIR}/models/loras/pika_h3_flex_fl2va_v1_bf16.safetensors"),
 
-    ("/kaggle/input/models/theangel/ltx-2-3/other/default/5/LTX-2.3-OmniNFT-RL-Lora_bf16.safetensors",
-     f"{COMFY_DIR}/models/loras/LTX-2.3-OmniNFT-RL-Lora_bf16.safetensors"),
+    ("/kaggle/input/datasets/noelleambrose/image-models/minimax_h3_audio_vae_fp32.safetensors",
+     f"{COMFY_DIR}/models/vae/minimax_h3_audio_vae_fp32.safetensors"),
 
-    ("/kaggle/input/models/theangel/ltx-2-3/other/default/5/ltx-2.3-22b-ic-lora-ingredients-0.9.safetensors",
-     f"{COMFY_DIR}/models/loras/ltx-2.3-22b-ic-lora-ingredients-0.9.safetensors")
+    ("/kaggle/input/datasets/noelleambrose/image-models/minimax_h3_video_vae_fp16.safetensors",
+     f"{COMFY_DIR}/models/vae/minimax_h3_video_vae_fp16.safetensors")
 ]
 
 
