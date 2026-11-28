@@ -11,7 +11,7 @@ Split out of start.py so that start.py stays thin.
 Uses LogManager (logging_ui.py) for output — the logs end up
 in start.py's nice wrapper.
 
-Fork: https://github.com/THE-ANGEL-AI/SageAttention-SM75-path.git
+Fork: https://github.com/rlna4e/SageAttention-SM75-path.git
 Turing (sm_75) support via the CUDA kernel sageattn_qk_int8_pv_fp16_cuda_sm75.
 =================================================================
 """
@@ -24,7 +24,7 @@ import sys
 SAGE_SRC_DIR = "sageattention-sm75"
 
 # Fork with Turing (sm_75) support
-SAGE_REPO = "https://github.com/THE-ANGEL-AI/SageAttention-SM75-path.git"
+SAGE_REPO = "https://github.com/rlna4e/SageAttention-SM75-path.git"
 
 
 def _run(cmd, **kwargs):
