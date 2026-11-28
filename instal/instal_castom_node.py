@@ -92,7 +92,7 @@ SYMLINKS = [
     ("/kaggle/input/datasets/noelleambrose/image-models/qwen3vl_8b_w4a8.safetensors",
      f"{COMFY_DIR}/models/text_encoders/qwen3vl_8b_w4a8.safetensors"),
 
-    ("/kaggle/input/models/theangel//kaggle/input/datasets/noelleambrose/image-models/qwen_image_2.1_vae_bf16.safetensors",
+    ("/kaggle/input/datasets/noelleambrose/image-models/qwen_image_2.1_vae_bf16.safetensors",
      f"{COMFY_DIR}/models/vae/qwen_image_2.1_vae_bf16.safetensors"),
 
     ("/kaggle/input/models/theangel/ltx-2-3/other/default/5/ltx-2.3-22b-distilled-1.1-UD-Q5_K_M.gguf",
