@@ -3,19 +3,19 @@
 """
 logging_ui.py
 =================================================================
-UI-обвязка и система логирования для ComfyUI на Kaggle.
+UI wrapper and logging system for ComfyUI on Kaggle.
 
-Архитектура (выстрадана на Kaggle):
-  * Лог — widgets.HTML с <pre> и overflow-y:auto.
-    Без JS. Без append_stdout. Без авто-скролла.
-    Браузерное scroll anchoring:
-      - пользователь внизу → новые строки видны (content stays at bottom)
-      - пользователь читает выше → скролл НЕ дёргается
-  * Буфер + флешер (раз в 0.5с) — батчим строки, чтобы не слать
-    полный лог на каждый чих.
-  * Статус, heartbeat, URL — widgets.HTML.
-  * Кнопки — widgets.Button с on_click.
-  * Keep-alive: фоновые потоки (_heartbeat_loop, _stdout_keep_alive).
+Architecture (learned the hard way on Kaggle):
+  * The log is widgets.HTML with <pre> and overflow-y:auto.
+    No JS. No append_stdout. No auto-scroll.
+    Browser scroll anchoring:
+      - user at the bottom → new lines are visible (content stays at bottom)
+      - user reading higher up → scroll does NOT jump
+  * Buffer + flusher (every 0.5s) — we batch lines so we don't send
+    the full log on every little thing.
+  * Status, heartbeat, URL — widgets.HTML.
+  * Buttons — widgets.Button with on_click.
+  * Keep-alive: background threads (_heartbeat_loop, _stdout_keep_alive).
 =================================================================
 """
 
@@ -34,30 +34,30 @@ from IPython.display import display
 
 
 # ----------------------------------------------------------------------
-# Настройки лога
+# Log settings
 # ----------------------------------------------------------------------
-LOG_MAX_LINES = 2000     # сколько последних строк держим в буфере
-LOG_FLUSH_SEC = 0.5      # как часто сбрасываем батч в HTML-виджет
+LOG_MAX_LINES = 2000     # how many of the latest lines we keep in the buffer
+LOG_FLUSH_SEC = 0.5      # how often we flush the batch into the HTML widget
 
 LOG_FILE_PATH = "/kaggle/working/comfyui_launcher.log"
 
 
-_LONG_LOG_STUB = "<pre style='margin:0;padding:8px;font-style:italic;color:#888;'>Лог появится после запуска...</pre>"
+_LONG_LOG_STUB = "<pre style='margin:0;padding:8px;font-style:italic;color:#888;'>The log will appear after launch...</pre>"
 
 
 # ----------------------------------------------------------------------
-# Внутренний HTML-шаблон лога
+# Internal HTML template for the log
 # ----------------------------------------------------------------------
 def _log_html_body(text):
-    """Просто <pre> с текстом — скроллом управляет layout виджета.
+    """Just a <pre> with text — scrolling is controlled by the widget's layout.
 
-    Почему НЕ wrapper div внутри HTML:
-      Каждый раз при .value = new_html создаётся новый DOM.
-      Если scrollable div внутри — его scrollTop сбрасывается наверх.
+    Why NOT a wrapper div inside the HTML:
+      Every time .value = new_html is set, a new DOM is created.
+      If there is a scrollable div inside — its scrollTop resets to the top.
 
-      Layout виджета (overflow:auto на корневом элементе) НЕ
-      пересоздаётся — только innerHTML меняется. Браузер сохраняет
-      scrollTop стабильного элемента. Скролл не прыгает.
+      The widget's layout (overflow:auto on the root element) is NOT
+      recreated — only innerHTML changes. The browser keeps the
+      scrollTop of the stable element. The scroll doesn't jump.
     """
     return (
         "<pre style='margin:0;padding:8px;"
@@ -69,50 +69,50 @@ def _log_html_body(text):
 
 
 class LogManager:
-    """Собирает логи из всех потоков и рисует панель управления.
+    """Collects logs from all threads and draws the control panel.
 
-    Лог — widgets.HTML + <pre>. Строки накапливаются в буфере (deque)
-    и сбрасываются батчем раз в 0.5с.
+    The log is widgets.HTML + <pre>. Lines accumulate in a buffer (deque)
+    and are flushed in batches every 0.5s.
 
     Scroll anchoring:
-      Браузер сам управляет скроллом прокручиваемого контейнера.
-      Если пользователь внизу — новые строки смещают старые вверх,
-      скролл остаётся внизу (читатель видит последние строки).
-      Если пользователь прокрутил вверх — скролл НЕ дёргается,
-      контент под viewport'ом не сдвигается.
+      The browser manages the scroll of the scrollable container itself.
+      If the user is at the bottom — new lines push old ones up,
+      the scroll stays at the bottom (the reader sees the latest lines).
+      If the user scrolled up — the scroll does NOT jump,
+      the content under the viewport doesn't shift.
     """
 
     _ANSI_RE = re.compile(r'\x1B(?:[@-Z\\-_]|\[[0-?]*[ -/]*[@-~])')
 
     def __init__(self):
-        # Буфер лога
+        # Log buffer
         self._log_lines = deque(maxlen=LOG_MAX_LINES)
         self._log_lock = Lock()
         self._log_dirty = False
 
         self.stopped = False
 
-        # Callback'и для кнопок (устанавливаются из launcher.py)
+        # Button callbacks (set from launcher.py)
         self.on_stop_callback = None
         self.on_restart_callback = None
 
-        # Persistent-файл лога
+        # Persistent log file
         self._log_file = self._open_log_file()
 
-        # Строим панель
+        # Build the panel
         self._build_ui()
 
-        # Флешер — раз в 0.5с сбрасывает буфер в HTML-виджет
+        # Flusher — every 0.5s flushes the buffer into the HTML widget
         Thread(target=self._log_flusher, daemon=True).start()
 
     # ------------------------------------------------------------------
-    # Persistent-лог в файл
+    # Persistent log to a file
     # ------------------------------------------------------------------
     @staticmethod
     def _open_log_file():
         try:
             f = open(LOG_FILE_PATH, "a", encoding="utf-8")
-            f.write(f"\n--- Запуск {datetime.now()} ---\n")
+            f.write(f"\n--- Launch {datetime.now()} ---\n")
             f.flush()
             return f
         except OSError:
@@ -121,51 +121,51 @@ class LogManager:
     def _close_log_file(self):
         if self._log_file:
             try:
-                self._log_file.write(f"--- Остановка {datetime.now()} ---\n\n")
+                self._log_file.write(f"--- Stop {datetime.now()} ---\n\n")
                 self._log_file.close()
             except OSError:
                 pass
             self._log_file = None
 
     # ------------------------------------------------------------------
-    # Сборка UI
+    # UI assembly
     # ------------------------------------------------------------------
     def _build_ui(self):
-        # Статус
-        self.status = widgets.HTML(self._status_html("⏳ Запуск...", "#f39c12"))
+        # Status
+        self.status = widgets.HTML(self._status_html("⏳ Starting...", "#f39c12"))
 
         # Heartbeat
         self._hb_started = time.time()
         self.heartbeat = widgets.HTML(self._heartbeat_html(0))
 
-        # URL-ссылка
+        # URL link
         self.url_box = widgets.HTML(
             "<div style='font-style:italic; color:#555'>"
-            "Публичная ссылка появится здесь...</div>"
+            "The public link will appear here...</div>"
         )
 
-        # Кнопка «Остановить»
+        # 'Stop' button
         self.stop_btn = widgets.Button(
-            description="🛑 Остановить",
+            description="🛑 Stop",
             button_style="danger",
             layout=widgets.Layout(width="160px", height="42px"),
         )
         self.stop_btn.on_click(self._on_stop_click)
 
-        # Кнопка «Перезапустить»
+        # 'Restart' button
         self.restart_btn = widgets.Button(
-            description="🔄 Перезапустить",
+            description="🔄 Restart",
             button_style="warning",
             layout=widgets.Layout(width="180px", height="42px"),
         )
         self.restart_btn.on_click(self._on_restart_click)
 
-        # Ряд кнопок
+        # Row of buttons
         self.controls = widgets.HBox([self.url_box, self.stop_btn, self.restart_btn])
 
-        # Лог — widgets.HTML с <pre>.
-        # Скролл — на layout виджета (overflow:auto, корневой элемент
-        # стабильный, scrollTop сохраняется при смене innerHTML).
+        # Log — widgets.HTML with <pre>.
+        # Scroll — on the widget's layout (overflow:auto, the root element is
+        # stable, scrollTop is preserved when innerHTML changes).
         self.log_output = widgets.HTML(
             value=_LONG_LOG_STUB,
             layout=widgets.Layout(
@@ -174,20 +174,20 @@ class LogManager:
             ),
         )
 
-        # Собираем панель
+        # Assemble the panel
         self.panel = widgets.VBox([
             self.status,
             self.heartbeat,
             self.controls,
-            widgets.HTML("<b>Лог:</b>"),
+            widgets.HTML("<b>Log:</b>"),
             self.log_output,
         ])
 
-        # Показываем панель
+        # Show the panel
         display(self.panel)
 
     # ------------------------------------------------------------------
-    # HTML-генераторы (для статуса, heartbeat)
+    # HTML generators (for status, heartbeat)
     # ------------------------------------------------------------------
     @staticmethod
     def _status_html(text, color):
@@ -198,17 +198,17 @@ class LogManager:
         ticks = int(elapsed_sec // 30)
         h, rem = divmod(int(elapsed_sec), 3600)
         m, s = divmod(rem, 60)
-        up = f"{h:d}ч {m:02d}м {s:02d}с" if h else f"{m:d}м {s:02d}с"
+        up = f"{h:d}h {m:02d}m {s:02d}s" if h else f"{m:d}m {s:02d}s"
         return (
             "<div style='font-family:monospace; font-size:13px; color:#2ecc71; "
             "background:#0f1117; border-left:3px solid #2ecc71; "
             "padding:6px 12px; margin:4px 0; border-radius:4px;'>"
-            f"💚 keep-alive · тик #{ticks} · аптайм {up} · "
-            "Kaggle не уснёт</div>"
+            f"💚 keep-alive · tick #{ticks} · uptime {up} · "
+            "Kaggle won't fall asleep</div>"
         )
 
     # ------------------------------------------------------------------
-    # Публичные методы обновления
+    # Public update methods
     # ------------------------------------------------------------------
     def set_status(self, text, color):
         self.status.value = self._status_html(text, color)
@@ -219,18 +219,18 @@ class LogManager:
             f"style='background:#3498db; color:#fff; padding:10px 22px; "
             f"text-decoration:none; border-radius:8px; font-size:15px; "
             f"font-weight:bold; display:inline-block; margin-right:12px;'>"
-            f"🔗 Открыть ComfyUI</a>"
+            f"🔗 Open ComfyUI</a>"
             f"<div style='font-size:11px; color:#888; margin-top:4px'>{url}</div>"
         )
 
     def hide_url(self):
         self.url_box.value = (
             "<div style='font-style:italic; color:#555'>"
-            "ComfyUI остановлен.</div>"
+            "ComfyUI stopped.</div>"
         )
 
     # ------------------------------------------------------------------
-    # Обработчики кнопок
+    # Button handlers
     # ------------------------------------------------------------------
     def _on_stop_click(self, _btn):
         if self.on_stop_callback:
@@ -241,7 +241,7 @@ class LogManager:
             self.on_restart_callback()
 
     # ------------------------------------------------------------------
-    # Состояние кнопок
+    # Button states
     # ------------------------------------------------------------------
     def disable_stop_btn(self):
         self.stop_btn.disabled = True
@@ -256,7 +256,7 @@ class LogManager:
         self.restart_btn.disabled = False
 
     # ------------------------------------------------------------------
-    # Heartbeat (widgets.HTML — не требует pump)
+    # Heartbeat (widgets.HTML — doesn't need a pump)
     # ------------------------------------------------------------------
     def _heartbeat_loop(self):
         while not self.stopped:
@@ -271,33 +271,33 @@ class LogManager:
                 time.sleep(1)
 
     # ------------------------------------------------------------------
-    # stdout keep-alive (anti-sleep через print)
+    # stdout keep-alive (anti-sleep via print)
     # ------------------------------------------------------------------
     def _stdout_keep_alive(self):
-        print("\n🔒 [ЗАЩИТА] Система защиты Kaggle активирована!", flush=True)
-        print("🔒 [ЗАЩИТА] Буду отправлять пульс каждые 5 минут\n", flush=True)
+        print("\n🔒 [PROTECTION] Kaggle protection system activated!", flush=True)
+        print("🔒 [PROTECTION] Will send a heartbeat every 5 minutes\n", flush=True)
         while not self.stopped:
             for _ in range(300):
                 if self.stopped:
                     return
                 time.sleep(1)
             now = datetime.now().strftime("%H:%M:%S")
-            print(f"💓 [{now}] ComfyUI активен, ожидание запроса...", flush=True)
+            print(f"💓 [{now}] ComfyUI is active, waiting for a request...", flush=True)
 
     # ------------------------------------------------------------------
-    # Лог: буфер + батчевый сброс в HTML-виджет
+    # Log: buffer + batched flush into the HTML widget
     # ------------------------------------------------------------------
     @staticmethod
     def _strip_ansi(text):
         return LogManager._ANSI_RE.sub('', text)
 
     def print(self, text):
-        """Кладёт строки в буфер. Флешер сбрасывает батч в HTML раз в 0.5с.
+        """Puts lines into the buffer. The flusher flushes the batch into HTML every 0.5s.
 
-        Батчинг + HTML-виджет:
-          - не триггерит авто-скролл frontend'а (как Output.append_stdout)
-          - браузерное scroll anchoring сохраняет позицию пользователя
-          - html.escape() защищает от некорректного HTML в логах
+        Batching + HTML widget:
+          - doesn't trigger the frontend's auto-scroll (like Output.append_stdout)
+          - browser scroll anchoring preserves the user's position
+          - html.escape() protects against malformed HTML in the logs
         """
         for raw in str(text).split("\n"):
             seg = raw.split("\r")[-1].rstrip()
@@ -316,13 +316,13 @@ class LogManager:
                         pass
 
     def _flush_log_now(self):
-        """Сбрасывает буфер в HTML-виджет.
+        """Flushes the buffer into the HTML widget.
 
-        Безопасный порядок:
-          1. Копируем lines под lock'ом
-          2. Снимаем lock
-          3. Шлём в виджет
-        Никаких .clear() — deque сам дропает старые записи по maxlen.
+        Safe order:
+          1. Copy the lines under the lock
+          2. Release the lock
+          3. Send to the widget
+        No .clear() — the deque drops old entries itself by maxlen.
         """
         with self._log_lock:
             if not self._log_dirty:
@@ -339,7 +339,7 @@ class LogManager:
                 pass
 
     def _log_flusher(self):
-        """Раз в 0.5с сбрасывает буфер в HTML-виджет."""
+        """Every 0.5s flushes the buffer into the HTML widget."""
         while not self.stopped:
             time.sleep(LOG_FLUSH_SEC)
             try:
@@ -348,7 +348,7 @@ class LogManager:
                 pass
 
     # ------------------------------------------------------------------
-    # Захват stdout процесса -> лог
+    # Capture the process's stdout -> log
     # ------------------------------------------------------------------
     def stream_process(self, proc, prefix):
         for line in iter(proc.stdout.readline, ""):
@@ -373,14 +373,14 @@ class LogManager:
 
     def stream_script(self, path, label, hint):
         if not os.path.exists(path):
-            raise RuntimeError(f"Установщик не найден: {path}. {hint}")
-        self.print(f"[*] Запускаю: {path}")
+            raise RuntimeError(f"Installer not found: {path}. {hint}")
+        self.print(f"[*] Launching: {path}")
         try:
             python_bin = sys.executable
         except NameError:
             raise RuntimeError(
-                "sys не импортирован — вероятно, stale __pycache__.\n"
-                "Удали instal/__pycache__/ и перезапусти ячейку.")
+                "sys is not imported — probably a stale __pycache__.\n"
+                "Delete instal/__pycache__/ and re-run the cell.")
         proc = self._run_subprocess([python_bin, path])
         try:
             for line in iter(proc.stdout.readline, ""):
@@ -391,7 +391,7 @@ class LogManager:
         except OSError:
             pass
         except KeyboardInterrupt:
-            self.print(f"[!] Получен Interrupt — завершаю {path}")
+            self.print(f"[!] Interrupt received — terminating {path}")
             try:
                 proc.terminate()
                 proc.wait(timeout=5)
@@ -401,10 +401,10 @@ class LogManager:
         proc.wait()
         if proc.returncode != 0:
             raise RuntimeError(
-                f"{path} завершился с кодом {proc.returncode}. {hint}")
+                f"{path} exited with code {proc.returncode}. {hint}")
 
     # ------------------------------------------------------------------
-    # Завершение
+    # Shutdown
     # ------------------------------------------------------------------
     def flush_now(self):
         try:

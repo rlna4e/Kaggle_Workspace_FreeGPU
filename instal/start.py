@@ -3,20 +3,20 @@
 """
 start.py
 ================================================================
-ЕДИНСТВЕННАЯ ТОЧКА ВХОДА для запуска ComfyUI на Kaggle.
+SINGLE ENTRY POINT for launching ComfyUI on Kaggle.
 
-Всё в одном: %run instal/start.py
-  * сам проверяет, чего не хватает
-  * сам доустанавливает ComfyUI / torch / кастомные ноды / модели
-  * сам запускает ComfyUI + Cloudflare-туннель + SageAttention + keep-alive
+Everything in one: %run instal/start.py
+  * checks on its own what is missing
+  * installs ComfyUI / torch / custom nodes / models on its own
+  * launches ComfyUI + Cloudflare tunnel + SageAttention + keep-alive on its own
 
-Никаких ручных шагов. Одна ячейка — полный пайплайн.
+No manual steps. One cell — the full pipeline.
 
-Архитектура (все модули в instal/):
-  * start.py           — тонкий вход (только setup_env + передача лаунчеру)
-  * kaggle_env.py      — пути, venv, uv (единый источник правды)
-  * launcher.py        — ComfyLauncher (проверки, доустановка, жизненный цикл)
-  * logging_ui.py      — LogManager (UI + троттлинг лога)
+Architecture (all modules in instal/):
+  * start.py           — thin entry point (only setup_env + handing off to the launcher)
+  * kaggle_env.py      — paths, venv, uv (single source of truth)
+  * launcher.py        — ComfyLauncher (checks, installing what is missing, lifecycle)
+  * logging_ui.py      — LogManager (UI + log throttling)
   * sage_installer.py  — SageAttention-SM75 (Turing T4)
 ================================================================
 """
@@ -28,7 +28,7 @@ import subprocess
 import sys
 
 # ----------------------------------------------------------------------
-# 0. Определяем корень instal/
+# 0. Determine the root of instal/
 # ----------------------------------------------------------------------
 try:
     _KE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -37,8 +37,8 @@ except NameError:
 sys.path.insert(0, _KE_DIR)
 
 # ----------------------------------------------------------------------
-# 1. git pull — обновляем код из репозитория
-#    Выполняется ДО очистки кэша, чтобы свежие файлы уже были на диске.
+# 1. git pull — update the code from the repository
+#    Runs BEFORE the cache is cleared, so the fresh files are already on disk.
 # ----------------------------------------------------------------------
 try:
     _r = subprocess.run(
@@ -49,19 +49,19 @@ try:
     if _r.returncode == 0:
         _out = (_r.stdout + _r.stderr).strip()
         if "Already up to date" not in _out and "Already up-to-date" not in _out:
-            print("⚙️ [start] git pull: код обновлён из репозитория")
+            print("⚙️ [start] git pull: code updated from the repository")
     else:
         print(f"⚙️ [start] git pull: {_r.stderr.strip()[:120]}")
 except Exception as _exc:
-    print(f"⚙️ [start] git pull не удался: {_exc}")
+    print(f"⚙️ [start] git pull failed: {_exc}")
 
 # ----------------------------------------------------------------------
-# 2. Сброс stale-кэша модулей и .pyc
-#    После git pull на диске свежие файлы. Вычищаем всё, что могло
-#    закэшироваться в памяти (sys.modules) и на диске (__pycache__).
+# 2. Reset the stale module cache and .pyc
+#    After git pull the fresh files are on disk. Clear out everything that may have
+#    been cached in memory (sys.modules) and on disk (__pycache__).
 # ----------------------------------------------------------------------
 
-# 2a. Удаляем instal-модули из памяти — Python перечитает свежие .py.
+# 2a. Remove instal modules from memory — Python will re-read the fresh .py files.
 for _mod_name in list(sys.modules.keys()):
     if _mod_name in (
         "kaggle_env", "logging_ui", "launcher", "sage_installer",
@@ -69,36 +69,36 @@ for _mod_name in list(sys.modules.keys()):
     ):
         del sys.modules[_mod_name]
 
-# 2b. Чистим все __pycache__ рекурсивно — stale .pyc переживает git pull,
-#     и Python может не перекомпилировать, если timestamp совпал.
+# 2b. Clean all __pycache__ recursively — a stale .pyc survives git pull,
+#     and Python may not recompile if the timestamp matches.
 for _root, _dirs, _files in os.walk(_KE_DIR):
     if "__pycache__" in _dirs:
         shutil.rmtree(os.path.join(_root, "__pycache__"), ignore_errors=True)
         _dirs.remove("__pycache__")
 
-# 2c. Инвалидируем кэш importlib finder'ов — чтобы они перечитали файлы
-#     с диска, а не вернули stale spec из внутреннего кэша.
+# 2c. Invalidate the importlib finders' cache — so they re-read the files
+#     from disk instead of returning a stale spec from the internal cache.
 importlib.invalidate_caches()
 
 import kaggle_env as ke
 
-# Ставим UV_* env-переменные и добавляем /kaggle/working/bin в PATH.
-# Без этого `uv pip install` падает после рестарта сессии Kaggle.
+# Set the UV_* env variables and add /kaggle/working/bin to PATH.
+# Without this `uv pip install` fails after a Kaggle session restart.
 ke.setup_env()
 
 
 # ----------------------------------------------------------------------
-# 2. Запуск — вся тяжёлая работа в launcher.py
+# 2. Launch — all the heavy work is in launcher.py
 # ----------------------------------------------------------------------
 def launch():
-    """Передаёт управление ComfyLauncher'у. Тот сам доустановит всё
-    необходимое (ComfyUI, torch, ноды) и запустит сервис."""
+    """Hands control over to ComfyLauncher. It installs everything
+    needed (ComfyUI, torch, nodes) on its own and starts the service."""
     os.chdir(ke.HOME_DIR)
 
     from launcher import ComfyLauncher
     return ComfyLauncher().launch()
 
 
-# При `%run start.py` запускаемся автоматически.
+# On `%run start.py` we launch automatically.
 if __name__ == "__main__":
     launch()

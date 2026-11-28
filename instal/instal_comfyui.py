@@ -3,38 +3,38 @@
 """
 instal_comfyui.py
 =================================================================
-ШАГ 1 из 3. Устанавливает ComfyUI и ноду ComfyUI-Manager.
+STEP 1 of 3. Installs ComfyUI and the ComfyUI-Manager node.
 
-Что здесь сделано для СКОРОСТИ и против КОНФЛИКТОВ:
-  * venv создаётся через `uv` вместо `virtualenv` — установка пакетов
-    в разы быстрее (uv ставит torch и зависимости параллельно).
-  * Python 3.12 — стабильные колёса (wheels) для torch cu130, быстрый
-    интерпретатор. Берётся управляемый uv-ом CPython (не зависим от
-    того, что окажется в образе Kaggle).
-  * torch собран под CUDA 13.0 (cu130) — драйвер Kaggle (580.x) его держит,
-    и ComfyUI 0.24 включает на нём оптимизированные CUDA-операции (на cu128
-    был warning и более медленный путь). Проверено на 2× T4.
-  * xformers НЕ ставим: последние сборки xformers не содержат ядер для
-    Turing (T4, compute 7.5) и только тормозят.
+What was done here for SPEED and against CONFLICTS:
+  * the venv is created with `uv` instead of `virtualenv` — installing packages
+    is many times faster (uv installs torch and dependencies in parallel).
+  * Python 3.12 — stable wheels for torch cu130, a fast
+    interpreter. It uses the CPython managed by uv (we don't depend on
+    whatever happens to be in the Kaggle image).
+  * torch is built for CUDA 13.0 (cu130) — the Kaggle driver (580.x) supports it,
+    and ComfyUI 0.24 enables optimized CUDA operations on it (cu128
+    gave a warning and a slower path). Verified on 2× T4.
+  * we do NOT install xformers: the latest xformers builds contain no kernels for
+    Turing (T4, compute 7.5) and only slow things down.
   * SageAttention-SM75-path (github.com/THE-ANGEL-AI/SageAttention-SM75-path):
-    форк с поддержкой Turing (sm_75) через CUDA kernel
-    `sageattn_qk_int8_pv_fp16_cuda_sm75`. Устанавливается в рантайме
-    из start.py (прямой pip, не uv — uv плохо собирает CUDA-расширения).
-    Если не встал — fallback на split-cross-attention.
-  * Внимание на T4: --use-sage-attention если Sage установлен,
-    иначе --use-split-cross-attention.
-  * НЕ ставим tensorflow и старые diffusers/transformers — они тянут
-    свои версии CUDA/численных библиотек и конфликтуют. Современные
-    версии приедут вместе с requirements кастомных нод (шаг 2).
+    a fork with Turing (sm_75) support via the CUDA kernel
+    `sageattn_qk_int8_pv_fp16_cuda_sm75`. It is installed at runtime
+    from start.py (plain pip, not uv — uv builds CUDA extensions poorly).
+    If it fails to install — fall back to split-cross-attention.
+  * Attention on T4: --use-sage-attention if Sage is installed,
+    otherwise --use-split-cross-attention.
+  * We do NOT install tensorflow or old diffusers/transformers — they pull in
+    their own versions of CUDA/numerical libraries and conflict. Modern
+    versions will arrive with the custom nodes' requirements (step 2).
 
-Запуск (в блокноте):  !python instal/instal_comfyui.py
+Run (in the notebook):  !python instal/instal_comfyui.py
 
-Скрипт ИДЕМПОТЕНТЕН: каждый шаг сначала проверяет, не сделан ли он уже
-(uv установлен? venv цел? torch с CUDA на месте? репозитории склонированы?),
-и пропускает лишнюю работу. Можно безопасно перезапускать.
+The script is IDEMPOTENT: each step first checks whether it is already done
+(is uv installed? is the venv intact? is torch with CUDA in place? are the repos cloned?),
+and skips unnecessary work. It is safe to re-run.
 
-Вся логика путей/uv/venv вынесена в общий модуль kaggle_env.py — единый
-источник правды для всех трёх шагов (там же фикс персистентности uv).
+All the path/uv/venv logic lives in the shared module kaggle_env.py — the single
+source of truth for all three steps (including the uv persistence fix).
 =================================================================
 """
 
@@ -43,8 +43,8 @@ import shutil
 import subprocess
 import sys
 
-# Общий модуль лежит рядом с этим файлом — подключаем по абсолютному пути,
-# не завися от текущего каталога (запуск как `!python instal/instal_comfyui.py`).
+# The shared module sits next to this file — import it by absolute path,
+# independent of the current directory (when run as `!python instal/instal_comfyui.py`).
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kaggle_env as ke
 from kaggle_env import (
@@ -54,12 +54,12 @@ from kaggle_env import (
 )
 
 # ----------------------------------------------------------------------
-# Параметры, специфичные именно для шага 1 (пути/uv/venv — в kaggle_env.py).
+# Parameters specific to step 1 only (paths/uv/venv are in kaggle_env.py).
 # ----------------------------------------------------------------------
-# CUDA 13.0: драйвер Kaggle (580.x) его поддерживает, а ComfyUI 0.24 на cu130
-# включает оптимизированные CUDA-операции (на cu128 был warning и медленный путь).
-# Проверено на 2× T4: оба GPU работают, предупреждение исчезает.
-# Если понадобится откат на 12.8 — поставь cu128.
+# CUDA 13.0: the Kaggle driver (580.x) supports it, and ComfyUI 0.24 on cu130
+# enables optimized CUDA operations (cu128 gave a warning and a slow path).
+# Verified on 2× T4: both GPUs work, the warning disappears.
+# If you need to roll back to 12.8 — install cu128.
 TORCH_INDEX  = "https://download.pytorch.org/whl/cu130"  # CUDA 13.0
 
 COMFYUI_REPO = "https://github.com/Comfy-Org/ComfyUI.git"
@@ -67,44 +67,44 @@ MANAGER_REPO = "https://github.com/ltdrdata/ComfyUI-Manager.git"
 
 
 # ----------------------------------------------------------------------
-# 1. Системные пакеты (ffmpeg для нод с видео/превью).
+# 1. System packages (ffmpeg for nodes with video/previews).
 # ----------------------------------------------------------------------
 def install_system_packages():
-    step("Системные пакеты (ffmpeg)")
+    step("System packages (ffmpeg)")
     if shutil.which("ffmpeg"):
-        log("ffmpeg уже установлен (пропуск apt)")
+        log("ffmpeg is already installed (skipping apt)")
         return
     run("apt-get update -qq", check=False)
     run("apt-get install -y -qq ffmpeg", check=False)
 
 
 # ----------------------------------------------------------------------
-# 2. uv + venv (вся логика — в kaggle_env, тут только последовательность).
+# 2. uv + venv (all the logic is in kaggle_env, here only the sequence).
 # ----------------------------------------------------------------------
 def setup_uv_venv():
     install_python()
 
 
 # ----------------------------------------------------------------------
-# 3. PyTorch под CUDA 13.0 (главное для скорости генерации).
+# 3. PyTorch for CUDA 13.0 (the key to generation speed).
 # ----------------------------------------------------------------------
 def install_torch():
-    step("PyTorch для CUDA 13.0 (cu130)")
+    step("PyTorch for CUDA 13.0 (cu130)")
     if ke.torch_cuda_ok():
-        log("torch с рабочей CUDA уже установлен (переустановка пропущена)")
+        log("torch with working CUDA is already installed (reinstall skipped)")
     else:
         uv_pip_install(
             "torch==2.11.0", "torchvision==0.26.0", "torchaudio==2.11.0",
             extra_args=["--index-url", TORCH_INDEX],
         )
 
-    # nvidia-ml-py — torch импортирует pynvml (модуль из nvidia-ml-py).
-    # Ставим сразу, чтобы torch.cuda не споткнулся.
+    # nvidia-ml-py — torch imports pynvml (a module from nvidia-ml-py).
+    # Install it right away so torch.cuda doesn't stumble.
     uv_pip_install("nvidia-ml-py")
-    # NB: pynvml-редиректор НЕ удаляем здесь — он может переустановиться
-    # при установке ComfyUI/нод. Финальная зачистка в main().
+    # NB: we do NOT remove the pynvml redirector here — it may get reinstalled
+    # when ComfyUI/nodes are installed. Final cleanup is in main().
 
-    # Проверяем, что torch видит CUDA — сразу ловим проблему, не на запуске.
+    # Check that torch sees CUDA — catch the problem right away, not at launch.
     run([VENV_PYTHON, "-c",
          "import torch; "
          "print('Torch:', torch.__version__); "
@@ -115,7 +115,7 @@ def install_torch():
 
 
 # ----------------------------------------------------------------------
-# 4. ComfyUI: клон + его зависимости.
+# 4. ComfyUI: clone + its dependencies.
 # ----------------------------------------------------------------------
 def install_comfyui():
     step("ComfyUI")
@@ -125,14 +125,14 @@ def install_comfyui():
         run(["git", "-C", COMFY_DIR, "pull"], check=False)
 
     uv_pip_install("-r", f"{COMFY_DIR}/requirements.txt")
-    log("ComfyUI и его зависимости установлены")
+    log("ComfyUI and its dependencies are installed")
 
 
 # ----------------------------------------------------------------------
-# 5. ComfyUI-Manager (менеджер нод — ставится здесь по ТЗ).
+# 5. ComfyUI-Manager (the node manager — installed here per the spec).
 # ----------------------------------------------------------------------
 def install_manager():
-    step("Нода ComfyUI-Manager")
+    step("ComfyUI-Manager node")
     manager_dir = f"{COMFY_DIR}/custom_nodes/ComfyUI-Manager"
     if not os.path.exists(manager_dir):
         run(["git", "clone", MANAGER_REPO, manager_dir])
@@ -142,17 +142,17 @@ def install_manager():
     req = f"{manager_dir}/requirements.txt"
     if os.path.exists(req):
         uv_pip_install("-r", req)
-    log("ComfyUI-Manager установлен")
+    log("ComfyUI-Manager installed")
 
 
 # ----------------------------------------------------------------------
-# 6. Небольшой набор общих пакетов, полезных большинству нод.
-#    (Современные версии, без старых пинов — чтобы не было конфликтов.)
+# 6. A small set of common packages useful to most nodes.
+#    (Modern versions, no old pins — to avoid conflicts.)
 # ----------------------------------------------------------------------
 def install_common_extras():
-    step("Общие вспомогательные пакеты")
+    step("Common helper packages")
     uv_pip_install(
-        "nvidia-ml-py",   # мониторинг GPU (Crystools)
+        "nvidia-ml-py",   # GPU monitoring (Crystools)
         "einops",
         "omegaconf",
         "timm",
@@ -160,11 +160,11 @@ def install_common_extras():
         "loguru",
         "imageio[ffmpeg]", "opencv-python", "ffmpeg-python",
     )
-    log("Вспомогательные пакеты установлены")
+    log("Helper packages installed")
 
 
 def main():
-    step("ШАГ 1: установка ComfyUI и Manager (uv + torch cu130)")
+    step("STEP 1: installing ComfyUI and Manager (uv + torch cu130)")
     os.chdir(HOME_DIR)
 
     install_system_packages()
@@ -174,15 +174,15 @@ def main():
     install_manager()
     install_common_extras()
 
-    # Финальная зачистка pynvml-редиректора ПОСЛЕ всех установок.
-    # Если какой-то requirements.txt тянет pynvml как зависимость,
-    # он ставится обратно. Только финальный uninstall гарантирует
-    # чистоту перед запуском ComfyUI.
+    # Final cleanup of the pynvml redirector AFTER all installs.
+    # If some requirements.txt pulls in pynvml as a dependency,
+    # it gets installed back. Only a final uninstall guarantees
+    # a clean state before launching ComfyUI.
     uv_pip_install("nvidia-ml-py")
     run(["uv", "pip", "uninstall", "--python", VENV_PYTHON, "-q", "pynvml"],
         check=False)
 
-    log("ГОТОВО. ComfyUI установлен. Теперь запусти: !python instal/instal_castom_node.py")
+    log("DONE. ComfyUI is installed. Now run: !python instal/instal_castom_node.py")
 
 
 if __name__ == "__main__":
