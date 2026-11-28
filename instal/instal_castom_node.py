@@ -62,37 +62,38 @@ CUSTOM_NODES = {
 # This is your section: change the paths to match your datasets/models.
 # ----------------------------------------------------------------------
 SYMLINKS = [
-    # (Flux2)
-    ("/kaggle/input/datasets/theangel/flux2-dev32b/flux2-dev-Q4_0.gguf",
-     f"{COMFY_DIR}/models/diffusion_models/flux2-dev-Q4_0.gguf"),
+    # (Flux3)
+    ("/kaggle/input/datasets/noelleambrose/image-models/flux3_image_klein_sd_w4a8_convrot.safetensors",
+     f"{COMFY_DIR}/models/diffusion_models/flux3_image_klein_sd_w4a8_convrot.safetensors"),
 
-    ("/kaggle/input/datasets/theangel/flux2-dev32b/mistral_3_small_flux2_fp8.safetensors",
-     f"{COMFY_DIR}/models/text_encoders/mistral_3_small_flux2_fp8.safetensors"),
+    ("/kaggle/input/datasets/noelleambrose/image-models/Qwen3-VL-4B-Instruct_flux3-Q5_K_M.gguf",
+     f"{COMFY_DIR}/models/text_encoders/Qwen3-VL-4B-Instruct_flux3-Q5_K_M.gguf"),
 
-    ("/kaggle/input/datasets/theangel/flux2-dev32b/flux2-vae.safetensors",
-     f"{COMFY_DIR}/models/vae/flux2-vae.safetensors"),
+    ("/kaggle/input/datasets/noelleambrose/image-models/flux3-vae.safetensors",
+     f"{COMFY_DIR}/models/vae/flux3-vae.safetensors"),
 
-    ("/kaggle/input/datasets/theangel/flux2-dev32b/Flux_2-Turbo-LoRA_comfyui.safetensors",
-     f"{COMFY_DIR}/models/loras/Flux_2-Turbo-LoRA_comfyui.safetensors"),
+   # ("/kaggle/input/datasets/theangel/flux2-dev32b/Flux_2-Turbo-LoRA_comfyui.safetensors",
+    # f"{COMFY_DIR}/models/loras/Flux_2-Turbo-LoRA_comfyui.safetensors"),
 
-    # (Ltx 2.3 video)
-    ("/kaggle/input/models/theangel/ltx-2-3/other/default/5/gemma-3-12b-it-UD-Q5_K_XL.gguf",
-     f"{COMFY_DIR}/models/text_encoders/gemma-3-12b-it-UD-Q5_K_XL.gguf"),
+    # (Boogu)
+    ("/kaggle/input/datasets/noelleambrose/image-models/Boogu-Turbo-V2_dit-Q4_0.gguf",
+     f"{COMFY_DIR}/models/unet/Boogu-Turbo-V2_dit-Q4_0.gguf"),
 
-    ("/kaggle/input/models/theangel/ltx-2-3/other/default/5/ltx-2.3_text_projection_bf16.safetensors",
-     f"{COMFY_DIR}/models/text_encoders/ltx-2.3_text_projection_bf16.safetensors"),
+    ("/kaggle/input/datasets/noelleambrose/image-models/qwen3vl_8b_w4a8.safetensors",
+     f"{COMFY_DIR}/models/text_encoders/qwen3vl_8b_w4a8.safetensors"),
 
-    ("/kaggle/input/models/theangel/ltx-2-3/other/default/5/LTX23_audio_vae_bf16.safetensors",
-     f"{COMFY_DIR}/models/vae/LTX23_audio_vae_bf16.safetensors"),
+    ("/kaggle/input/datasets/noelleambrose/image-models/z_ae.safetensors",
+     f"{COMFY_DIR}/models/vae/z_ae.safetensors"),
+ 
+     # (Qwen 2.1)
+    ("/kaggle/input/datasets/noelleambrose/image-models/qwen_image_2.1_turbo_int8_convrot.safetensors",
+     f"{COMFY_DIR}/models/diffusion_models/qwen_image_2.1_turbo_int8_convrot.safetensors"),
 
-    ("/kaggle/input/models/theangel/ltx-2-3/other/default/5/LTX23_video_vae_bf16.safetensors",
-     f"{COMFY_DIR}/models/vae/LTX23_video_vae_bf16.safetensors"),
+    ("/kaggle/input/datasets/noelleambrose/image-models/qwen3vl_8b_w4a8.safetensors",
+     f"{COMFY_DIR}/models/text_encoders/qwen3vl_8b_w4a8.safetensors"),
 
-    ("/kaggle/input/models/theangel/ltx-2-3/other/default/5/taeltx2_3.safetensors",
-     f"{COMFY_DIR}/models/vae/taeltx2_3.safetensors"),
-
-    ("/kaggle/input/models/theangel/ltx-2-3/other/default/5/ltx-2.3-22b-distilled-1.1-Q6_K.gguf",
-     f"{COMFY_DIR}/models/diffusion_models/ltx-2.3-22b-distilled-1.1-Q6_K.gguf"),
+    ("/kaggle/input/models/theangel//kaggle/input/datasets/noelleambrose/image-models/qwen_image_2.1_vae_bf16.safetensors",
+     f"{COMFY_DIR}/models/vae/qwen_image_2.1_vae_bf16.safetensors"),
 
     ("/kaggle/input/models/theangel/ltx-2-3/other/default/5/ltx-2.3-22b-distilled-1.1-UD-Q5_K_M.gguf",
      f"{COMFY_DIR}/models/diffusion_models/ltx-2.3-22b-distilled-1.1-UD-Q5_K_M.gguf"),
