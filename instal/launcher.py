@@ -561,7 +561,7 @@ class ComfyLauncher:
             "--enable-cors-header", "*",
             "--disable-auto-launch",
             "--preview-method", "auto",
-            "--lowvram",
+            
             # Without an attention flag — ComfyUI uses torch SDPA (on torch 2+).
             # There used to be --use-split-cross-attention, but on the second pass of
             # 720p video it crashes with OOM. SDPA is more memory-efficient on T4.
