@@ -55,7 +55,7 @@ URL_TIMEOUT     = 90    # sec to get the Cloudflare link
 CLOUDFLARED     = f"{HOME_DIR}/cloudflared"
 
 # Auto-updating nodes
-AUTO_UPDATE_NODES = True
+AUTO_UPDATE_NODES = False
 
 
 class ComfyLauncher:
