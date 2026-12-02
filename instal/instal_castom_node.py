@@ -150,7 +150,7 @@ def install_node(name, repo):
         if cur != repo:
             warn(f"Remote URL change: {cur} → {repo}")
             run(["git", "-C", target, "remote", "set-url", "origin", repo])
-        #run(["git", "-C", target, "pull"], check=False)
+        run(["git", "-C", target, "pull"], check=False)
 
     req = os.path.join(target, "requirements.txt")
     if os.path.exists(req):
