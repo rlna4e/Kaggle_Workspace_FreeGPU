@@ -203,6 +203,25 @@ def inject_sageattn_into_workflows():
     run([sys.executable, injector, workflows_dir], check=False)
 
 
+def patch_multigpu():
+    distorch_path = "/kaggle/working/ComfyUI/custom_nodes/ComfyUI-MultiGPU/distorch_2.py"
+    if os.path.exists(distorch_path):
+        with open(distorch_path, "r") as f:
+            content = f.read()
+        old_line = "from comfy.model_management import VRAMState, vram_state, lowvram_available, MIN_WEIGHT_MEMORY_RATIO"
+        new_line = (
+            "from comfy.model_management import VRAMState, vram_state, MIN_WEIGHT_MEMORY_RATIO\n"
+            "    try:\n"
+            "        from comfy.model_management import lowvram_available\n"
+            "    except ImportError:\n"
+            "        lowvram_available = (vram_state == VRAMState.LOW_VRAM)"
+        )
+        if old_line in content:
+            with open(distorch_path, "w") as f:
+                f.write(content.replace(old_line, new_line))
+            log("Patched ComfyUI-MultiGPU for ComfyUI 0.47.0+")
+
+
 def main():
     step("STEP 2: custom nodes + model links")
 
@@ -216,10 +235,13 @@ def main():
     for src, dst in SYMLINKS:
         make_symlink(src, dst)
 
+    patch_multigpu()
+
     log("DONE. Nodes and models are in place. Now run: %run instal/start.py")
     # SageAttention-T4 workflow injection happens later in start.py (after symlink creation)
 
 
 if __name__ == "__main__":
     main()
+
 
