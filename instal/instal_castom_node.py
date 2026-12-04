@@ -41,11 +41,11 @@ from kaggle_env import (
 # ----------------------------------------------------------------------
 CUSTOM_NODES = {
     "ComfyUI-Crystools":  "https://github.com/crystian/ComfyUI-Crystools.git",
-    "ComfyUI-GGUF":       "https://github.com/rlna4e/ComfyUI-GGUF-Next.git",
+    #"ComfyUI-GGUF":       "https://github.com/rlna4e/ComfyUI-GGUF-Next.git",
     "ComfyUI-Logic":      "https://github.com/theUpsider/ComfyUI-Logic.git",
     "comfy-image-saver":  "https://github.com/giriss/comfy-image-saver.git",
     # Official multi-GPU node (DisTorch2). Replaces ComfyBootlegOffload.py.
-    "ComfyUI-MultiGPU":   "https://github.com/pollockjj/ComfyUI-MultiGPU.git",
+    #"ComfyUI-MultiGPU":   "https://github.com/pollockjj/ComfyUI-MultiGPU.git",
     # KJNodes — a big set of utility nodes (masks, latents, pipelines, etc.).
     "ComfyUI-KJNodes":    "https://github.com/kijai/ComfyUI-KJNodes.git",
     # FL-CosyVoice3 — speech synthesis/cloning (TTS) inside the ComfyUI graph.
