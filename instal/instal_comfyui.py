@@ -63,6 +63,7 @@ from kaggle_env import (
 TORCH_INDEX  = "https://download.pytorch.org/whl/cu130"  # CUDA 13.0
 
 COMFYUI_REPO = "https://github.com/Comfy-Org/ComfyUI.git"
+COMFYUI_TAG  = "v0.46.0"
 MANAGER_REPO = "https://github.com/ltdrdata/ComfyUI-Manager.git"
 
 
@@ -118,14 +119,16 @@ def install_torch():
 # 4. ComfyUI: clone + its dependencies.
 # ----------------------------------------------------------------------
 def install_comfyui():
-    step("ComfyUI")
+    step("ComfyUI (pinned to v0.46.0)")
     if not os.path.exists(COMFY_DIR):
-        run(["git", "clone", COMFYUI_REPO, COMFY_DIR])
+        run(["git", "clone", "--branch", "v0.46.0", "--depth", "1", COMFYUI_REPO, COMFY_DIR])
     else:
-        run(["git", "-C", COMFY_DIR, "pull"], check=False)
+        run(["git", "-C", COMFY_DIR, "fetch", "--tags", "--depth", "1", "origin", "tag", "v0.46.0"], check=False)
+        run(["git", "-C", COMFY_DIR, "checkout", "v0.46.0"], check=False)
 
     uv_pip_install("-r", f"{COMFY_DIR}/requirements.txt")
-    log("ComfyUI and its dependencies are installed")
+    log("ComfyUI v0.46.0 and its dependencies are installed")
+
 
 
 # ----------------------------------------------------------------------
