@@ -41,7 +41,7 @@ from kaggle_env import (
 # ----------------------------------------------------------------------
 CUSTOM_NODES = {
     "ComfyUI-Crystools":  "https://github.com/crystian/ComfyUI-Crystools.git",
-    "ComfyUI-GGUF":       "https://github.com/city96/ComfyUI-GGUF.git",
+    "ComfyUI-GGUF":       "https://github.com/rlna4e/ComfyUI-GGUF-Next.git",
     "ComfyUI-Logic":      "https://github.com/theUpsider/ComfyUI-Logic.git",
     "comfy-image-saver":  "https://github.com/giriss/comfy-image-saver.git",
     # Official multi-GPU node (DisTorch2). Replaces ComfyBootlegOffload.py.
