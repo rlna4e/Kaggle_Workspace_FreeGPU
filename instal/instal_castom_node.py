@@ -99,8 +99,8 @@ SYMLINKS = [
     ("/kaggle/input/datasets/noelleambrose/image-models/MiniMax-H3-FL2VA-Q4_K_M.gguf",
      f"{COMFY_DIR}/models/diffusion_models/MiniMax-H3-FL2VA-Q4_K_M.gguf"),
 
-    ("/kaggle/input/datasets/noelleambrose/image-models/qwen3vl-32B-MiniMax-H3-Q4_K_M.gguf",
-     f"{COMFY_DIR}/models/text_encoders/qwen3vl-32B-MiniMax-H3-Q4_K_M.gguf"),
+    ("/kaggle/input/datasets/noelleambrose/image-models/qwen3vl-32B-MiniMax-H3-Q2_K.gguf",
+     f"{COMFY_DIR}/models/text_encoders/qwen3vl-32B-MiniMax-H3-Q2_K.gguf"),
 
     ("/kaggle/input/datasets/noelleambrose/image-models/pika_h3_flex_fl2va_v1_bf16.safetensors",
      f"{COMFY_DIR}/models/loras/pika_h3_flex_fl2va_v1_bf16.safetensors"),
