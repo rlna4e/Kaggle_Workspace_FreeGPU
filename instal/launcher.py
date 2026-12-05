@@ -622,68 +622,87 @@ class ComfyLauncher:
     # ------------------------------------------------------------------
     # 6. Cloudflare tunnel + URL parsing
     # ------------------------------------------------------------------
-    def _read_tunnel_output(self, url_found: Event):
-        """Reads the tunnel's stdout in the background, looks for the URL.
-
-        Moved to a separate thread so the blocking readline()
-        doesn't interfere with the _start_tunnel() timeout.
-        """
+    def _read_tunnel_output(self, proc, url_found: Event, pattern):
         try:
-            for line in iter(self.tunnel_proc.stdout.readline, ""):
+            for line in iter(proc.stdout.readline, ""):
                 if line:
                     self.logger.print(f"[TUNNEL] {line.rstrip()}")
-                    m = re.search(r"https://[^\s]+trycloudflare\.com", line)
+                    m = re.search(pattern, line)
                     if m:
                         self.public_url = m.group(0)
                         url_found.set()
-                if self.tunnel_proc.poll() is not None:
+                if proc.poll() is not None:
                     break
         except (OSError, ValueError):
             pass
 
-    def _start_tunnel(self):
-        self._log_step("Step 7/7: Cloudflare Tunnel", status="🔄 Bringing up the tunnel...")
-
-        cmd = [
-            CLOUDFLARED, "tunnel", "--no-autoupdate",
-            "--protocol", "http2",
-            "--url", f"http://127.0.0.1:{PORT}",
-        ]
-        self.logger.print(f"  → Command: {' '.join(cmd)}")
-
+    def _try_tunnel(self, cmd, pattern):
+        self.public_url = None
+        self.logger.print(f"  -> Command: {' '.join(cmd)}")
         self.tunnel_proc = subprocess.Popen(
-            cmd,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            bufsize=1,
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+            text=True, bufsize=1,
         )
-        self.logger.print(f"  → PID: {self.tunnel_proc.pid}")
-
-        # Read the tunnel's stdout in a background thread — non-blocking timeout
         url_found = Event()
-        reader = Thread(
-            target=self._read_tunnel_output,
-            args=(url_found,),
-            daemon=True,
-        )
-        reader.start()
+        Thread(target=self._read_tunnel_output,
+               args=(self.tunnel_proc, url_found, pattern),
+               daemon=True).start()
+        deadline = time.time() + URL_TIMEOUT
+        while time.time() < deadline:
+            if url_found.wait(timeout=1):
+                return True
+            if self.tunnel_proc.poll() is not None:
+                return False
+        return bool(self.public_url)
 
-        # Wait for the URL with a timeout
+    def _try_ngrok(self):
+        token = os.environ.get("NGROK_AUTHTOKEN")
+        if not token:
+            self.logger.print("  -> No NGROK_AUTHTOKEN set, skipping ngrok")
+            return False
+        try:
+            subprocess.run([sys.executable, "-m", "pip", "install", "-q", "pyngrok"], check=True)
+            from pyngrok import ngrok
+            ngrok.set_auth_token(token)
+            opts = {}
+            if os.environ.get("NGROK_DOMAIN"):
+                opts["domain"] = os.environ["NGROK_DOMAIN"]
+            self.public_url = ngrok.connect(PORT, "http", **opts).public_url.replace("http://", "https://")
+            return True
+        except Exception as e:
+            self.logger.print(f"  -> ngrok failed: {e}")
+            return False
+
+    def _start_tunnel(self):
+        self._log_step("Step 7/7: Cloudflare Tunnel", status="Bringing up the tunnel...")
+        cf_cmd = [CLOUDFLARED, "tunnel", "--no-autoupdate",
+                  "--protocol", "http2", "--url", f"http://127.0.0.1:{PORT}"]
+        cf_pat = r"https://[^\s]+trycloudflare\.com"
         start = time.time()
-        found = url_found.wait(timeout=URL_TIMEOUT)
-        elapsed = time.time() - start
-
-        if not found and self.tunnel_proc.poll() is not None:
-            raise RuntimeError("The tunnel process exited, no URL received")
-
-        if self.public_url:
-            self.logger.print(f"  ✅ Tunnel obtained in {elapsed:.1f}s")
+        ok = self._try_ngrok()
+        for attempt in (range(1, 6) if not ok else []):
+            self.logger.print(f"  -> Cloudflare attempt {attempt}/5")
+            if self._try_tunnel(cf_cmd, cf_pat):
+                ok = True
+                break
+            subprocess.run(["pkill", "-9", "-f", "cloudflared"], capture_output=True)
+            wait = min(15 * attempt, 90)
+            self.logger.set_status(f"Cloudflare throttled, retrying in {wait}s...", "#f39c12")
+            time.sleep(wait)
+        if not ok:
+            self.logger.print("  -> Falling back to Pinggy")
+            pg_cmd = ["ssh", "-p", "443", "-o", "StrictHostKeyChecking=no",
+                      "-o", "ServerAliveInterval=30",
+                      f"-R0:localhost:{PORT}", "a.pinggy.io"]
+            ok = self._try_tunnel(pg_cmd, r"https://[^\s]+\.pinggy\.(?:link|io)")
+        if ok and self.public_url:
+            self.logger.print(f"  OK Tunnel obtained in {time.time() - start:.1f}s")
             self.logger.show_url(self.public_url)
-            self.logger.set_status("✅ ComfyUI is available!", "#27ae60")
+            self.logger.set_status("ComfyUI is available!", "#27ae60")
         else:
-            self.logger.set_status("⚠️ Tunnel is up, but the link wasn't found — "
-                                   "check the log", "#f39c12")
+            self.logger.set_status("No tunnel could be established - check the log", "#f39c12")
+            raise RuntimeError("All tunnel providers failed")
+                      
 
     # ------------------------------------------------------------------
     # Shutting down processes
